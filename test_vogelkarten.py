@@ -125,6 +125,53 @@ class VogelkartenTests(unittest.TestCase):
         for page in pages[0::2]:
             self.assertNotRegex(page, r"(?m)(?:^|\s)1\s+1\s+1\s+rg(?:\s|$)")
 
+    def test_design_constants_control_pdf_layout(self) -> None:
+        Image.new("RGB", (200, 100)).save(self.root / "images" / "Amsel.png")
+        images = []
+        page_sizes = []
+
+        class RecordingCanvas(Canvas):
+            def drawImage(self, image, *args, **kwargs):
+                images.append((Path(image).name, args, kwargs))
+                return super().drawImage(image, *args, **kwargs)
+
+            def showPage(self) -> None:
+                page_sizes.append(self._pagesize)
+                super().showPage()
+
+        bird = vogelkarten.Bird("abc", "Amsel", self.root / "images" / "Amsel.png")
+        with (
+            patch.multiple(
+                vogelkarten,
+                PAGE_LONG_SIDE_MM=120,
+                PAGE_MARGIN_MM=8,
+                PAGE_MARGIN_MAX_FRACTION=0.1,
+                QR_SIZE_MM=35,
+                QR_COLORS=("#123456", "#234567"),
+                QR_POSITION_X=0.25,
+                QR_POSITION_Y=0.75,
+                IMAGE_ANCHOR="sw",
+            ),
+            patch("reportlab.pdfgen.canvas.Canvas", RecordingCanvas),
+            patch("reportlab.graphics.renderPDF.draw", wraps=renderPDF.draw) as draw,
+        ):
+            vogelkarten.create_pdf(
+                [bird], vogelkarten.DEFAULT_BASE_URL, self.root / "cards.pdf", self.root / "qr-rahmen.png"
+            )
+        self.assertEqual(page_sizes, [(120 * mm, 60 * mm)] * 2)
+        drawing, _, x, y = draw.call_args.args
+        self.assertAlmostEqual(drawing.width, 35 * mm)
+        self.assertAlmostEqual(x, (120 - 35) * mm * 0.25)
+        self.assertAlmostEqual(y, (60 - 35) * mm * 0.75)
+        colors = {shape.fillColor.hexval() for shape in drawing.contents[0].contents[1:]}
+        self.assertEqual(colors, {"0x123456", "0x234567"})
+        _, args, kwargs = images[1]
+        self.assertAlmostEqual(args[0], 6 * mm)
+        self.assertAlmostEqual(args[1], 6 * mm)
+        self.assertAlmostEqual(kwargs["width"], 108 * mm)
+        self.assertAlmostEqual(kwargs["height"], 48 * mm)
+        self.assertEqual(kwargs["anchor"], "sw")
+
     def test_duplicate_bird_is_rejected(self) -> None:
         with (self.root / "QR-Codes_Klarnamen.md").open("a", encoding="utf-8") as file:
             file.write("| `def` | Amsel |\n")

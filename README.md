@@ -17,6 +17,8 @@ Das Skript prüft zuerst die Zuordnungen in `QR-Codes_Klarnamen.md`, `index.html
 Die QR-Codes sind 6 cm breit, dunkel-naturfarben und transparent über dem Rahmen; bei schmaleren Seiten werden sie entsprechend verkleinert.
 Während der Prüfung und PDF-Erstellung zeigt es den Fortschritt je Vogel an.
 
+Die Gestaltung lässt sich über die Konstanten am Anfang von `vogelkarten.py` ändern: Rahmenbild, Länge der längeren Seite, Seitenrand und dessen maximaler Anteil an der jeweiligen Seitenlänge, QR-Größe, QR-Farben und QR-Position sowie die Ausrichtung des Vogelbilds. Größen sind in Millimetern angegeben; die QR-Positionen `0`, `0.5` und `1` stehen jeweils für Anfang, Mitte und Ende des verfügbaren Platzes.
+
 Die Basisadresse und die Ausgabedatei lassen sich ändern:
 
 ```shell

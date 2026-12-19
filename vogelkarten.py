@@ -15,7 +15,18 @@ from urllib.parse import unquote, urljoin, urlsplit
 
 
 DEFAULT_BASE_URL = "https://joa119.github.io/birdy/html/"
+
+# Gestaltung der PDF-Seiten
 FRAME_FILENAME = "qr-rahmen.png"
+PAGE_LONG_SIDE_MM = 100
+PAGE_MARGIN_MM = 4
+PAGE_MARGIN_MAX_FRACTION = 0.1
+QR_SIZE_MM = 60
+QR_COLORS = ("#304238", "#394a3b", "#494638")
+QR_POSITION_X = 0.5
+QR_POSITION_Y = 0.5
+IMAGE_ANCHOR = "c"
+
 MARKDOWN_ROW = re.compile(r"^\|\s*`([a-z0-9]+)`\s*\|\s*([^|]+?)\s*\|$")
 
 
@@ -254,7 +265,7 @@ def create_pdf(birds: list[Bird], base_url: str, output: Path, frame: Path) -> N
     from reportlab.lib.units import mm
     from reportlab.pdfgen.canvas import Canvas
 
-    qr_colors = tuple(HexColor(value) for value in ("#304238", "#394a3b", "#494638"))
+    qr_colors = tuple(HexColor(value) for value in QR_COLORS)
     output = output.resolve()
     with tempfile.NamedTemporaryFile(prefix=".vogelkarten-", suffix=".pdf", dir=output.parent, delete=False) as temp:
         temporary = Path(temp.name)
@@ -263,27 +274,27 @@ def create_pdf(birds: list[Bird], base_url: str, output: Path, frame: Path) -> N
         for number, bird in enumerate(birds, 1):
             with Image.open(bird.image) as image:
                 image_width, image_height = image.size
-            scale = 100 * mm / max(image_width, image_height)
+            scale = PAGE_LONG_SIDE_MM * mm / max(image_width, image_height)
             width, height = image_width * scale, image_height * scale
-            margin = min(4 * mm, width / 10, height / 10)
+            margin = min(PAGE_MARGIN_MM * mm, width * PAGE_MARGIN_MAX_FRACTION, height * PAGE_MARGIN_MAX_FRACTION)
             pdf.setPageSize((width, height))
             pdf.drawImage(str(frame), 0, 0, width=width, height=height)
             qr = QrCodeWidget(urljoin(base_url, f"{bird.code}.html"))
             x1, y1, x2, y2 = qr.getBounds()
-            size = min(60 * mm, width - 2 * margin, height - 2 * margin)
+            size = min(QR_SIZE_MM * mm, width - 2 * margin, height - 2 * margin)
             modules = qr.draw()
             for shape in modules.contents:
                 if shape.fillColor is not None:
                     shape.fillColor = qr_colors[(int(shape.x) + int(shape.y)) % len(qr_colors)]
             drawing = Drawing(size, size, transform=[size / (x2 - x1), 0, 0, size / (y2 - y1), 0, 0])
             drawing.add(modules)
-            renderPDF.draw(drawing, pdf, (width - size) / 2, (height - size) / 2)
+            renderPDF.draw(drawing, pdf, (width - size) * QR_POSITION_X, (height - size) * QR_POSITION_Y)
             pdf.showPage()
 
             pdf.drawImage(
                 str(bird.image), margin, margin,
                 width=width - 2 * margin, height=height - 2 * margin,
-                preserveAspectRatio=True, anchor="c",
+                preserveAspectRatio=True, anchor=IMAGE_ANCHOR,
             )
             pdf.showPage()
             print(
