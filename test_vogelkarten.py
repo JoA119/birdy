@@ -18,6 +18,7 @@ class VogelkartenTests(unittest.TestCase):
         self.root = Path(self.temporary.name)
         for directory in ("html", "audio", "images"):
             (self.root / directory).mkdir()
+        Image.new("RGB", (10, 10), "white").save(self.root / "qr-rahmen.png")
         (self.root / "QR-Codes_Klarnamen.md").write_text(
             "| Code | Klarname |\n|---|---|\n| `abc` | Amsel |\n| `xyz` | Kuckuck |\n",
             encoding="utf-8",
@@ -40,13 +41,18 @@ class VogelkartenTests(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertEqual([(bird.code, bird.name) for bird in birds], [("abc", "Amsel"), ("xyz", "Kuckuck")])
         output = self.root / "cards.pdf"
-        vogelkarten.create_pdf(birds, vogelkarten.DEFAULT_BASE_URL, output)
+        vogelkarten.create_pdf(birds, vogelkarten.DEFAULT_BASE_URL, output, self.root / "qr-rahmen.png")
         self.assertTrue(output.read_bytes().startswith(b"%PDF-"))
 
     def test_qr_pages_precede_images_and_have_no_text(self) -> None:
         pages = []
+        images = []
 
         class RecordingCanvas(Canvas):
+            def drawImage(self, image, *args, **kwargs):
+                images.append(Path(image).name)
+                return super().drawImage(image, *args, **kwargs)
+
             def showPage(self) -> None:
                 pages.append(self.getCurrentPageContent())
                 super().showPage()
@@ -54,11 +60,14 @@ class VogelkartenTests(unittest.TestCase):
         birds, errors = vogelkarten.validate(self.root)
         self.assertEqual(errors, [])
         with patch("reportlab.pdfgen.canvas.Canvas", RecordingCanvas):
-            vogelkarten.create_pdf(birds, vogelkarten.DEFAULT_BASE_URL, self.root / "cards.pdf")
+            vogelkarten.create_pdf(
+                birds, vogelkarten.DEFAULT_BASE_URL, self.root / "cards.pdf", self.root / "qr-rahmen.png"
+            )
         self.assertEqual(len(pages), 4)
+        self.assertEqual(images, ["qr-rahmen.png", "Amsel.png", "qr-rahmen.png", "Kuckuck.png"])
         for qr_page, image_page in zip(pages[0::2], pages[1::2]):
             self.assertNotRegex(qr_page, r"(?m)(?:^|\s)Tj(?:\s|$)|(?:^|\s)TJ(?:\s|$)")
-            self.assertNotIn(" Do", qr_page)
+            self.assertIn(" Do", qr_page)
             self.assertIn(" Do", image_page)
 
     def test_page_sizes_match_each_image_and_its_qr_page(self) -> None:
@@ -74,7 +83,9 @@ class VogelkartenTests(unittest.TestCase):
         birds, errors = vogelkarten.validate(self.root)
         self.assertEqual(errors, [])
         with patch("reportlab.pdfgen.canvas.Canvas", RecordingCanvas):
-            vogelkarten.create_pdf(birds, vogelkarten.DEFAULT_BASE_URL, self.root / "cards.pdf")
+            vogelkarten.create_pdf(
+                birds, vogelkarten.DEFAULT_BASE_URL, self.root / "cards.pdf", self.root / "qr-rahmen.png"
+            )
         self.assertEqual(len(page_sizes), 4)
         self.assertEqual(page_sizes[0], page_sizes[1])
         self.assertEqual(page_sizes[2], page_sizes[3])
@@ -116,6 +127,11 @@ class VogelkartenTests(unittest.TestCase):
         (self.root / "images" / "Amsel.jpg").write_bytes(b"unexpected")
         _, errors = vogelkarten.validate(self.root)
         self.assertTrue(any("Unerwarteter Eintrag" in error and "Amsel.jpg" in error for error in errors))
+
+    def test_missing_frame_fails_validation(self) -> None:
+        (self.root / "qr-rahmen.png").unlink()
+        _, errors = vogelkarten.validate(self.root)
+        self.assertTrue(any("QR-Rahmenbild fehlt" in error for error in errors))
 
     def test_error_does_not_create_or_overwrite_pdf(self) -> None:
         (self.root / "audio" / "amsel.mp3").unlink()

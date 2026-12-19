@@ -15,6 +15,7 @@ from urllib.parse import unquote, urljoin, urlsplit
 
 
 DEFAULT_BASE_URL = "https://joa119.github.io/birdy/html/"
+FRAME_FILENAME = "qr-rahmen.png"
 MARKDOWN_ROW = re.compile(r"^\|\s*`([a-z0-9]+)`\s*\|\s*([^|]+?)\s*\|$")
 
 
@@ -153,6 +154,8 @@ def read_index(root: Path, errors: list[str]) -> list[tuple[str, str, str]]:
 
 def validate(root: Path) -> tuple[list[Bird], list[str]]:
     errors: list[str] = []
+    if not (root / FRAME_FILENAME).is_file():
+        errors.append(f"QR-Rahmenbild fehlt: {root / FRAME_FILENAME}")
     rows = read_markdown(root, errors)
     index = read_index(root, errors)
     html_files = files_in(root / "html", ".html", errors)
@@ -242,7 +245,7 @@ def validate_base_url(base_url: str) -> str:
     return base_url if base_url.endswith("/") else base_url + "/"
 
 
-def create_pdf(birds: list[Bird], base_url: str, output: Path) -> None:
+def create_pdf(birds: list[Bird], base_url: str, output: Path, frame: Path) -> None:
     from PIL import Image
     from reportlab.graphics import renderPDF
     from reportlab.graphics.barcode.qr import QrCodeWidget
@@ -262,9 +265,17 @@ def create_pdf(birds: list[Bird], base_url: str, output: Path) -> None:
             width, height = image_width * scale, image_height * scale
             margin = min(4 * mm, width / 10, height / 10)
             pdf.setPageSize((width, height))
+            pdf.drawImage(str(frame), 0, 0, width=width, height=height)
             qr = QrCodeWidget(urljoin(base_url, f"{bird.code}.html"))
             x1, y1, x2, y2 = qr.getBounds()
             size = min(50 * mm, width - 2 * margin, height - 2 * margin)
+            quiet_zone = min(4 * mm, (width - size) / 2, (height - size) / 2)
+            pdf.setFillColorRGB(1, 1, 1)
+            pdf.rect(
+                (width - size) / 2 - quiet_zone, (height - size) / 2 - quiet_zone,
+                size + 2 * quiet_zone, size + 2 * quiet_zone,
+                stroke=0, fill=1,
+            )
             drawing = Drawing(size, size, transform=[size / (x2 - x1), 0, 0, size / (y2 - y1), 0, 0])
             drawing.add(qr)
             renderPDF.draw(drawing, pdf, (width - size) / 2, (height - size) / 2)
@@ -308,7 +319,7 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
     print(f"Konsistenzprüfung erfolgreich: {len(birds)} Vögel.", flush=True)
     print(f"PDF-Erstellung startet: {args.output.resolve()}", flush=True)
     try:
-        create_pdf(birds, base_url, args.output)
+        create_pdf(birds, base_url, args.output, root / FRAME_FILENAME)
     except (OSError, ValueError, ImportError) as exc:
         print(f"PDF-Erstellung fehlgeschlagen: {exc}", file=sys.stderr)
         return 1
