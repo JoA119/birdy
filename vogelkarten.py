@@ -262,19 +262,19 @@ def create_pdf(birds: list[Bird], base_url: str, output: Path) -> None:
             width, height = image_width * scale, image_height * scale
             margin = min(4 * mm, width / 10, height / 10)
             pdf.setPageSize((width, height))
-            pdf.drawImage(
-                str(bird.image), margin, margin,
-                width=width - 2 * margin, height=height - 2 * margin,
-                preserveAspectRatio=True, anchor="c",
-            )
-            pdf.showPage()
-
             qr = QrCodeWidget(urljoin(base_url, f"{bird.code}.html"))
             x1, y1, x2, y2 = qr.getBounds()
             size = min(50 * mm, width - 2 * margin, height - 2 * margin)
             drawing = Drawing(size, size, transform=[size / (x2 - x1), 0, 0, size / (y2 - y1), 0, 0])
             drawing.add(qr)
             renderPDF.draw(drawing, pdf, (width - size) / 2, (height - size) / 2)
+            pdf.showPage()
+
+            pdf.drawImage(
+                str(bird.image), margin, margin,
+                width=width - 2 * margin, height=height - 2 * margin,
+                preserveAspectRatio=True, anchor="c",
+            )
             pdf.showPage()
             print(
                 f"PDF [{number}/{len(birds)}]: {bird.name} ({bird.code}), "

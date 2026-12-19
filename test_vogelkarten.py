@@ -43,7 +43,7 @@ class VogelkartenTests(unittest.TestCase):
         vogelkarten.create_pdf(birds, vogelkarten.DEFAULT_BASE_URL, output)
         self.assertTrue(output.read_bytes().startswith(b"%PDF-"))
 
-    def test_qr_pages_have_no_text(self) -> None:
+    def test_qr_pages_precede_images_and_have_no_text(self) -> None:
         pages = []
 
         class RecordingCanvas(Canvas):
@@ -56,8 +56,10 @@ class VogelkartenTests(unittest.TestCase):
         with patch("reportlab.pdfgen.canvas.Canvas", RecordingCanvas):
             vogelkarten.create_pdf(birds, vogelkarten.DEFAULT_BASE_URL, self.root / "cards.pdf")
         self.assertEqual(len(pages), 4)
-        for page in pages[1::2]:
-            self.assertNotRegex(page, r"(?m)(?:^|\s)Tj(?:\s|$)|(?:^|\s)TJ(?:\s|$)")
+        for qr_page, image_page in zip(pages[0::2], pages[1::2]):
+            self.assertNotRegex(qr_page, r"(?m)(?:^|\s)Tj(?:\s|$)|(?:^|\s)TJ(?:\s|$)")
+            self.assertNotIn(" Do", qr_page)
+            self.assertIn(" Do", image_page)
 
     def test_page_sizes_match_each_image_and_its_qr_page(self) -> None:
         Image.new("RGB", (200, 100)).save(self.root / "images" / "Amsel.png")
