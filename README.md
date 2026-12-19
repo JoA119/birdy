@@ -1,0 +1,25 @@
+# Vogelkarten als PDF
+
+Abhängigkeiten installieren:
+
+```shell
+conda create -n birdy python=3.11 pip
+conda run -n birdy python -m pip install -r requirements.txt
+```
+
+PDF erstellen:
+
+```shell
+conda run -n birdy python vogelkarten.py
+```
+
+Das Skript prüft zuerst die Zuordnungen in `QR-Codes_Klarnamen.md`, `index.html` sowie den Ordnern `html`, `audio` und `images`. Bei Fehlern gibt es diese aus und erstellt kein PDF. Bei Erfolg schreibt es `Vogelkarten.pdf`: pro Vogel eine Bildseite und eine unbeschriftete QR-Code-Seite. Beide Seiten übernehmen das Seitenverhältnis des Bildes; ihre längere Seite misst 10 cm.
+Während der Prüfung und PDF-Erstellung zeigt es den Fortschritt je Vogel an.
+
+Die Basisadresse und die Ausgabedatei lassen sich ändern:
+
+```shell
+conda run -n birdy python vogelkarten.py --base-url https://example.com/html/ --output karten.pdf
+```
+
+Die Basisadresse muss auf den veröffentlichten HTML-Ordner zeigen. Das Skript überprüft die lokalen Dateien, nicht die Erreichbarkeit der veröffentlichten Website.
