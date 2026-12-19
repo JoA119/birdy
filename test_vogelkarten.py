@@ -6,6 +6,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from PIL import Image
+from reportlab.graphics import renderPDF
+from reportlab.lib.units import mm
 from reportlab.pdfgen.canvas import Canvas
 
 import vogelkarten
@@ -93,6 +95,35 @@ class VogelkartenTests(unittest.TestCase):
         self.assertAlmostEqual(page_sizes[0][1], 50 * 72 / 25.4)
         self.assertAlmostEqual(page_sizes[2][0], 50 * 72 / 25.4)
         self.assertAlmostEqual(page_sizes[2][1], 100 * 72 / 25.4)
+
+    def test_qr_is_enlarged_colored_and_transparent(self) -> None:
+        pages = []
+
+        class RecordingCanvas(Canvas):
+            def showPage(self) -> None:
+                pages.append(self.getCurrentPageContent())
+                super().showPage()
+
+        birds, errors = vogelkarten.validate(self.root)
+        self.assertEqual(errors, [])
+        with (
+            patch("reportlab.pdfgen.canvas.Canvas", RecordingCanvas),
+            patch("reportlab.graphics.renderPDF.draw", wraps=renderPDF.draw) as draw,
+        ):
+            vogelkarten.create_pdf(
+                birds, vogelkarten.DEFAULT_BASE_URL, self.root / "cards.pdf", self.root / "qr-rahmen.png"
+            )
+        for call in draw.call_args_list:
+            drawing = call.args[0]
+            self.assertAlmostEqual(drawing.width, 60 * mm)
+            shapes = drawing.contents[0].contents
+            self.assertIsNone(shapes[0].fillColor)
+            colors = {shape.fillColor.hexval() for shape in shapes[1:]}
+            self.assertGreater(len(colors), 1)
+            self.assertNotIn("0x000000", colors)
+            self.assertNotIn("0xffffff", colors)
+        for page in pages[0::2]:
+            self.assertNotRegex(page, r"(?m)(?:^|\s)1\s+1\s+1\s+rg(?:\s|$)")
 
     def test_duplicate_bird_is_rejected(self) -> None:
         with (self.root / "QR-Codes_Klarnamen.md").open("a", encoding="utf-8") as file:

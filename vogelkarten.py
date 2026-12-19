@@ -250,9 +250,11 @@ def create_pdf(birds: list[Bird], base_url: str, output: Path, frame: Path) -> N
     from reportlab.graphics import renderPDF
     from reportlab.graphics.barcode.qr import QrCodeWidget
     from reportlab.graphics.shapes import Drawing
+    from reportlab.lib.colors import HexColor
     from reportlab.lib.units import mm
     from reportlab.pdfgen.canvas import Canvas
 
+    qr_colors = tuple(HexColor(value) for value in ("#304238", "#394a3b", "#494638"))
     output = output.resolve()
     with tempfile.NamedTemporaryFile(prefix=".vogelkarten-", suffix=".pdf", dir=output.parent, delete=False) as temp:
         temporary = Path(temp.name)
@@ -268,16 +270,13 @@ def create_pdf(birds: list[Bird], base_url: str, output: Path, frame: Path) -> N
             pdf.drawImage(str(frame), 0, 0, width=width, height=height)
             qr = QrCodeWidget(urljoin(base_url, f"{bird.code}.html"))
             x1, y1, x2, y2 = qr.getBounds()
-            size = min(50 * mm, width - 2 * margin, height - 2 * margin)
-            quiet_zone = min(4 * mm, (width - size) / 2, (height - size) / 2)
-            pdf.setFillColorRGB(1, 1, 1)
-            pdf.rect(
-                (width - size) / 2 - quiet_zone, (height - size) / 2 - quiet_zone,
-                size + 2 * quiet_zone, size + 2 * quiet_zone,
-                stroke=0, fill=1,
-            )
+            size = min(60 * mm, width - 2 * margin, height - 2 * margin)
+            modules = qr.draw()
+            for shape in modules.contents:
+                if shape.fillColor is not None:
+                    shape.fillColor = qr_colors[(int(shape.x) + int(shape.y)) % len(qr_colors)]
             drawing = Drawing(size, size, transform=[size / (x2 - x1), 0, 0, size / (y2 - y1), 0, 0])
-            drawing.add(qr)
+            drawing.add(modules)
             renderPDF.draw(drawing, pdf, (width - size) / 2, (height - size) / 2)
             pdf.showPage()
 

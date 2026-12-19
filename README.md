@@ -14,6 +14,7 @@ conda run -n birdy python vogelkarten.py
 ```
 
 Das Skript prüft zuerst die Zuordnungen in `QR-Codes_Klarnamen.md`, `index.html` sowie den Ordnern `html`, `audio` und `images`. Bei Fehlern gibt es diese aus und erstellt kein PDF. Bei Erfolg schreibt es `Vogelkarten.pdf`: pro Vogel zuerst eine unbeschriftete QR-Code-Seite mit dem Motiv `qr-rahmen.png`, danach die zugehörige Bildseite. Beide Seiten übernehmen das Seitenverhältnis des Bildes; ihre längere Seite misst 10 cm.
+Die QR-Codes sind 6 cm breit, dunkel-naturfarben und transparent über dem Rahmen; bei schmaleren Seiten werden sie entsprechend verkleinert.
 Während der Prüfung und PDF-Erstellung zeigt es den Fortschritt je Vogel an.
 
 Die Basisadresse und die Ausgabedatei lassen sich ändern:
