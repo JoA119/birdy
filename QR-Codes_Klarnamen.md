@@ -90,5 +90,3 @@
 | `9h6` | Heckenbraunelle |
 | `m25` | Türkentaube |
 | `ks7` | Feldsperling |
-
-Beim QR-Code `fjv` nennt die QR-Zielseite den Hausrotschwanz, obwohl ihr Audioverweis fälschlich auf die Mönchsgrasmücke zeigt.
