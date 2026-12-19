@@ -30,7 +30,6 @@
 | `hu0` | Kuckuck |
 | `25f` | Lachmöwe |
 | `m7z` | Mauersegler |
-| `mse` | Mauersegler |
 | `k3m` | Mäusebussard |
 | `ko9` | Mönchsgrasmücke |
 | `msq` | Nachtigall |
